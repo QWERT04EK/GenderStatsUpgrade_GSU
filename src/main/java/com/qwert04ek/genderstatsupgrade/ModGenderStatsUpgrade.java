@@ -166,7 +166,12 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
             mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, Integer.MAX_VALUE, 1));
             serverLevel.sendParticles(ParticleTypes.HEART, mob.getX(), mob.getY() + 1.5, mob.getZ(), 10, 0.4, 0.4, 0.4, 0.1);
             count++;
-        }
+        }        
+        serverLevel.sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 2.0, player.getZ(), 40, 3.0, 1.5, 3.0, 0.1);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.4f);
+        player.displayClientMessage(Component.literal("§d§l♥ БЕСКРАЙНЯЯ ЛЮБОВЬ! Очаровано подопечных: §e" + count), true);
+    }
+
     public static void handleUnlockNode(ServerPlayer player, String nodeId) {
         String tag = "gsu_node_" + nodeId;
         if (player.getTags().contains(tag)) return;
