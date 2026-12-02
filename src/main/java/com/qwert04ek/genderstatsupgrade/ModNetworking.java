@@ -73,8 +73,8 @@ public class ModNetworking {
                     ModGenderStatsUpgrade.handleUnlockNode(player, act.substring(7));
                 } else if (act.equals("set_bust")) {
                     ModGenderStatsUpgrade.handleSetBust(player, val);
-                } else if (act.equals("toggle_mommy")) {
-                    ModGenderStatsUpgrade.handleToggleMommy(player);
+                } else if (act.equals("become_mommy")) {
+    ModGenderStatsUpgrade.handleBecomeMommy(player);
                 }
             });
         });
