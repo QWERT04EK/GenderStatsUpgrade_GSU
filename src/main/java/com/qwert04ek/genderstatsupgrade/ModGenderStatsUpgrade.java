@@ -87,25 +87,27 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         ModNetworking.broadcastVisuals(player);
     }
 
-    public static void handleSetBust(ServerPlayer player, float size) {
+        public static void handleSetBust(ServerPlayer player, float size) {
         if (!player.getTags().contains("gsu_girl")) return;
-        float clamped = Math.max(0.0F, Math.min(2.0F, size));
+        float maxLimit = player.getTags().contains("gsu_mommy") ? 8.0F : 4.0F;
+        float clamped = Math.max(0.0F, Math.min(maxLimit, size));
         SERVER_BUST_SIZE.put(player.getUUID(), clamped);
         ModNetworking.broadcastVisuals(player);
     }
 
-    public static void handleToggleMommy(ServerPlayer player) {
-        if (!player.getTags().contains("gsu_girl")) return;
+    public static void handleBecomeMommy(ServerPlayer player) {
+        if (!player.getTags().contains("gsu_girl") || player.getTags().contains("gsu_mommy")) return;
 
-        if (player.getTags().contains("gsu_mommy")) {
-            player.removeTag("gsu_mommy");
-            player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
-            player.displayClientMessage(Component.literal("§aВы вернулись к обычному размеру!"), true);
-        } else {
-            player.addTag("gsu_mommy");
-            player.level().playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_SCREAM, SoundSource.PLAYERS, 1.0f, 0.7f);
-            player.displayClientMessage(Component.literal("§4§lВЫ НАЖАЛИ НА КНОПКУ! Рост 3 блока и тяжёлая ноша..."), true);
-        }
+        player.addTag("gsu_mommy");
+        SERVER_BUST_SIZE.put(player.getUUID(), 4.5F);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_SCREAM, SoundSource.PLAYERS, 1.0f, 0.7f);
+        player.level().playSound(null, player.blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 0.8f, 0.8f);
+        player.displayClientMessage(Component.literal("§4§lПУТИ НАЗАД НЕТ! Вы стали Мамочкой навсегда (открыт секретный ползунок 800%)!"), true);
+
+        applyTreeAttributes(player);
+        ModNetworking.broadcastVisuals(player);
+    }
+
         applyTreeAttributes(player);
         ModNetworking.broadcastVisuals(player);
     }
