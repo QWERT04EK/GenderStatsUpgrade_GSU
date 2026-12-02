@@ -53,6 +53,15 @@ public class SkillTreeScreen extends Screen {
         int cx = this.width / 2;
         int cy = this.height / 2;
 
+        if (!isBoy) {
+            this.addRenderableWidget(Button.builder(
+                    Component.literal("§d👗 Настроить внешность"),
+                    b -> this.minecraft.setScreen(new AppearanceScreen(player)))
+                    .bounds(cx - 75, cy + 82, 150, 20)
+                    .build()
+            );
+        }
+
         for (NodeInfo node : getNodes()) {
             boolean unlocked = isUnlocked(node.id());
             boolean reqMet = (node.reqId() == null) || isUnlocked(node.reqId());
@@ -63,7 +72,7 @@ public class SkillTreeScreen extends Screen {
                     Component.literal(prefix + node.title()),
                     b -> {
                         if (!unlocked && reqMet && canAfford) {
-                            ClientPlayNetworking.send(new ModNetworking.ActionPayload("unlock_" + node.id()));
+                            ClientPlayNetworking.send(new ModNetworking.ActionPayload("unlock_" + node.id(), 0.0F));
                             player.addTag("gsu_node_" + node.id());
                             rebuildButtons();
                         }
@@ -82,7 +91,6 @@ public class SkillTreeScreen extends Screen {
         int cx = this.width / 2;
         int cy = this.height / 2;
 
-        // Рисуем линии связей между узлами древа
         graphics.vLine(cx, cy + 10, cy + 55, 0xFFAAAAAA);
         graphics.hLine(cx - 65, cx + 65, cy - 12, 0xFFAAAAAA);
         graphics.vLine(cx - 65, cy - 35, cy - 12, 0xFFAAAAAA);
@@ -92,7 +100,6 @@ public class SkillTreeScreen extends Screen {
         graphics.drawCenteredString(this.font, Component.literal(header), cx, cy - 75, 0xFFFFFF);
         graphics.drawCenteredString(this.font, Component.literal("§7Твой уровень опыта: §a" + player.experienceLevel + " ур."), cx, cy - 62, 0xFFFFFF);
 
-        // Подсказка при наведении на навык
         for (NodeInfo node : getNodes()) {
             int bx = cx + node.offsetX() - 58;
             int by = cy + node.offsetY() - 10;
