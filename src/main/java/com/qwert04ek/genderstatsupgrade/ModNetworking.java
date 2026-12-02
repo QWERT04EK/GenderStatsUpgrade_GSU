@@ -18,7 +18,6 @@ import java.util.UUID;
 public class ModNetworking {
     public static final Map<UUID, VisualData> CLIENT_VISUALS = new HashMap<>();
 
-    // Храним все гибкие настройки внешности: размер, зазор/расхождение, высоту и угол
     public record VisualData(boolean isGirl, float bustSize, float cleavage, float yOffset, float angle, boolean isMommy) {
         public static VisualData defaultData(boolean isGirl, boolean isMommy) {
             return new VisualData(isGirl, isMommy ? 4.5F : 1.0F, 0.35F, 0.5F, 0.4F, isMommy);
@@ -45,15 +44,25 @@ public class ModNetworking {
         public static final Type<SyncVisualPayload> TYPE = new Type<>(
                 ResourceLocation.fromNamespaceAndPath(ModGenderStatsUpgrade.MOD_ID, "gsu_sync_visual")
         );
-        public static final StreamCodec<FriendlyByteBuf, SyncVisualPayload> CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8.map(UUID::fromString, UUID::toString), SyncVisualPayload::playerUuid,
-                ByteBufCodecs.BOOL, SyncVisualPayload::isGirl,
-                ByteBufCodecs.FLOAT, SyncVisualPayload::bustSize,
-                ByteBufCodecs.FLOAT, SyncVisualPayload::cleavage,
-                ByteBufCodecs.FLOAT, SyncVisualPayload::yOffset,
-                ByteBufCodecs.FLOAT, SyncVisualPayload::angle,
-                ByteBufCodecs.BOOL, SyncVisualPayload::isMommy,
-                SyncVisualPayload::new
+        public static final StreamCodec<FriendlyByteBuf, SyncVisualPayload> CODEC = StreamCodec.of(
+                (buf, val) -> {
+                    buf.writeUUID(val.playerUuid());
+                    buf.writeBoolean(val.isGirl());
+                    buf.writeFloat(val.bustSize());
+                    buf.writeFloat(val.cleavage());
+                    buf.writeFloat(val.yOffset());
+                    buf.writeFloat(val.angle());
+                    buf.writeBoolean(val.isMommy());
+                },
+                buf -> new SyncVisualPayload(
+                        buf.readUUID(),
+                        buf.readBoolean(),
+                        buf.readFloat(),
+                        buf.readFloat(),
+                        buf.readFloat(),
+                        buf.readFloat(),
+                        buf.readBoolean()
+                )
         );
 
         @Override
