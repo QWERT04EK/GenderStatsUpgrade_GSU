@@ -18,12 +18,12 @@ public class AppearanceScreen extends Screen {
     private float physics;
     private boolean showOnArmor;
     private int warningStage = 0;
-
     public AppearanceScreen(Player player) {
         super(Component.literal("Безумная Студия Внешности"));
         this.player = player;
+        boolean anyMommy = player.getTags().contains("gsu_mommy") || player.getTags().contains("gsu_mega_mommy") || player.getTags().contains("gsu_giga_mommy");
         ModNetworking.VisualData d = ModNetworking.CLIENT_VISUALS.getOrDefault(
-                player.getUUID(), ModNetworking.VisualData.defaultData(true, player.getTags().contains("gsu_mommy"))
+                player.getUUID(), ModNetworking.VisualData.defaultData(true, anyMommy)
         );
         this.bustSize = d.bustSize();
         this.cleavage = d.cleavage();
@@ -77,7 +77,14 @@ public class AppearanceScreen extends Screen {
             @Override
             protected void applyValue() {
                 bustSize = (float) (this.value * maxScale);
-                ClientPlayNetworking.send(new ModNetworking.ActionPayload("vis_size", bustSize));
+ModNetworking.VisualData old = ModNetworking.CLIENT_VISUALS.get(player.getUUID());
+if (old != null) {
+    ModNetworking.CLIENT_VISUALS.put(player.getUUID(), new ModNetworking.VisualData(
+            old.isGirl(), bustSize, old.cleavage(), old.yOffset(), old.angle(), old.physics(), old.showOnArmor(), old.isMommy()
+    ));
+}
+ClientPlayNetworking.send(new ModNetworking.ActionPayload("vis_size", bustSize));
+
             }
         });
 
