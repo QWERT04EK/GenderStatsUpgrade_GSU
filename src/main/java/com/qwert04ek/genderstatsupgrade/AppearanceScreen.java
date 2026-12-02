@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.Player;
 public class AppearanceScreen extends Screen {
     private final Player player;
     private float currentSize;
-    private int warningStage = 0; // Счётчик предупреждений (0 -> 1 -> 2 -> 3 -> превращение!)
+    private int warningStage = 0;
 
     public AppearanceScreen(Player player) {
         super(Component.literal("Настройка внешности"));
@@ -23,16 +23,15 @@ public class AppearanceScreen extends Screen {
 
     @Override
     protected void init() {
-        rebuildWidgets();
+        refreshButtons();
     }
 
     private void refreshButtons() {
-        this.clearWidgets();
+        super.clearWidgets();
         int cx = this.width / 2;
         int cy = this.height / 2;
         boolean isMommy = player.getTags().contains("gsu_mommy");
 
-        // Обычный ползунок от 0% до 400% (значение от 0.0 до 4.0)
         double normalSliderPos = Math.min(currentSize, 4.0F) / 4.0D;
         this.addRenderableWidget(new AbstractSliderButton(cx - 105, cy - 25, 210, 20,
                 Component.literal("§dРазмер: §f" + Math.round(Math.min(currentSize, 4.0F) * 100) + "%"), normalSliderPos) {
@@ -49,7 +48,6 @@ public class AppearanceScreen extends Screen {
             }
         });
 
-        // Если игрок стал Мамочкой — открывается СЕКРЕТНЫЙ ползунок до 800%!
         if (isMommy) {
             double secretSliderPos = Math.max(0.0D, Math.min(currentSize, 8.0F) / 8.0D);
             this.addRenderableWidget(new AbstractSliderButton(cx - 105, cy + 2, 210, 20,
@@ -68,7 +66,6 @@ public class AppearanceScreen extends Screen {
             });
         }
 
-        // Кнопка возврата к древу навыков
         this.addRenderableWidget(Button.builder(
                 Component.literal("← Назад к Древу Навыков"),
                 b -> this.minecraft.setScreen(new SkillTreeScreen(player, false)))
@@ -76,7 +73,6 @@ public class AppearanceScreen extends Screen {
                 .build()
         );
 
-        // Кнопка с 3 предупреждениями (исчезает навсегда после превращения!)
         if (!isMommy) {
             String btnLabel = switch (warningStage) {
                 case 0 -> "§4§lСТАТЬ МАМОЧКОЙ (НЕ НАЖИМАЙ!)";
@@ -91,12 +87,12 @@ public class AppearanceScreen extends Screen {
                         if (warningStage < 3) {
                             warningStage++;
                             player.playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 1.0f, 0.6f);
-                            rebuildWidgets();
+                            refreshButtons();
                         } else {
                             player.addTag("gsu_mommy");
                             currentSize = 4.5F;
                             ClientPlayNetworking.send(new ModNetworking.ActionPayload("become_mommy", 0.0F));
-                            rebuildWidgets();
+                            refreshButtons();
                         }
                     })
                     .bounds(this.width - 250, this.height - 28, 240, 20)
