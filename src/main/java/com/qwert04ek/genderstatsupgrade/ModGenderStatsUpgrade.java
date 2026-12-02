@@ -216,7 +216,7 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
     @Override
     public void onInitializeClient() {
         ModNetworking.registerClient();
-        LivingEntityFeatureRendererRegistrationCallback.register((entityType, entityRenderer, registrationHelper, context) -> {
+        LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, registrationHelper, context) -> {
             if (entityType == EntityType.PLAYER && entityRenderer instanceof PlayerRenderer playerRenderer) {
                 registrationHelper.register(new GenderFeatureRenderer(playerRenderer));
             }
