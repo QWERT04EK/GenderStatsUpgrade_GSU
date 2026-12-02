@@ -87,7 +87,7 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         ModNetworking.broadcastVisuals(player);
     }
 
-        public static void handleSetBust(ServerPlayer player, float size) {
+    public static void handleSetBust(ServerPlayer player, float size) {
         if (!player.getTags().contains("gsu_girl")) return;
         float maxLimit = player.getTags().contains("gsu_mommy") ? 8.0F : 4.0F;
         float clamped = Math.max(0.0F, Math.min(maxLimit, size));
@@ -103,10 +103,6 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         player.level().playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_SCREAM, SoundSource.PLAYERS, 1.0f, 0.7f);
         player.level().playSound(null, player.blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 0.8f, 0.8f);
         player.displayClientMessage(Component.literal("§4§lПУТИ НАЗАД НЕТ! Вы стали Мамочкой навсегда (открыт секретный ползунок 800%)!"), true);
-
-        applyTreeAttributes(player);
-        ModNetworking.broadcastVisuals(player);
-    }
 
         applyTreeAttributes(player);
         ModNetworking.broadcastVisuals(player);
@@ -178,7 +174,7 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         }
     }
 
-      @Override
+    @Override
     public void onInitialize() {
         ModNetworking.registerServer();
         Registry.register(BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath(MOD_ID, "destiny_book"), DESTINY_BOOK);
