@@ -33,6 +33,13 @@ public class AppearanceScreen extends Screen {
         this.showOnArmor = d.showOnArmor();
     }
 
+    private int getMommyTier() {
+        if (player.getTags().contains("gsu_giga_mommy")) return 3;
+        if (player.getTags().contains("gsu_mega_mommy")) return 2;
+        if (player.getTags().contains("gsu_mommy")) return 1;
+        return 0;
+    }
+
     @Override
     protected void init() {
         refreshButtons();
@@ -42,12 +49,22 @@ public class AppearanceScreen extends Screen {
         super.clearWidgets();
         int cx = this.width / 2;
         int topY = this.height / 2 - 72;
-        boolean isMommy = player.getTags().contains("gsu_mommy");
+        int tier = getMommyTier();
 
-        // 1. Размер: до 500% (или до 1000% в режиме Мамочки!)
-        float maxScale = isMommy ? 10.0F : 5.0F;
-        int maxPercent = isMommy ? 1000 : 500;
-        String sizeTitle = isMommy ? "§4§lРАЗМЕР МАМОЧКИ: §e" : "§dРазмер: §f";
+        // Лимиты: 500% -> 1000% (Мамочка) -> 10000% (Мега) -> 50000% (Гига!)
+        float maxScale = switch (tier) {
+            case 3 -> 500.0F;
+            case 2 -> 100.0F;
+            case 1 -> 10.0F;
+            default -> 5.0F;
+        };
+        int maxPercent = Math.round(maxScale * 100);
+        String sizeTitle = switch (tier) {
+            case 3 -> "§6§lГИГА-РАЗМЕР: §e";
+            case 2 -> "§5§lМЕГА-РАЗМЕР: §e";
+            case 1 -> "§4§lРАЗМЕР МАМОЧКИ: §e";
+            default -> "§dРазмер: §f";
+        };
 
         this.addRenderableWidget(new AbstractSliderButton(cx - 110, topY, 220, 17,
                 Component.literal(sizeTitle + Math.round(Math.min(bustSize, maxScale) * 100) + "%"),
@@ -64,7 +81,6 @@ public class AppearanceScreen extends Screen {
             }
         });
 
-        // 2. Расхождение / Cleavage: до 150%
         this.addRenderableWidget(new AbstractSliderButton(cx - 110, topY + 19, 220, 17,
                 Component.literal("§bРасхождение: §f" + Math.round(cleavage * 100) + "%"),
                 Math.min(cleavage, 1.5F) / 1.5D) {
@@ -80,7 +96,6 @@ public class AppearanceScreen extends Screen {
             }
         });
 
-        // 3. Высота посадки: 0% - 100%
         this.addRenderableWidget(new AbstractSliderButton(cx - 110, topY + 38, 220, 17,
                 Component.literal("§aВысота посадки: §f" + Math.round(yOffset * 100) + "%"), yOffset) {
             @Override
@@ -95,7 +110,6 @@ public class AppearanceScreen extends Screen {
             }
         });
 
-        // 4. Угол / Наклон: до 150%
         this.addRenderableWidget(new AbstractSliderButton(cx - 110, topY + 57, 220, 17,
                 Component.literal("§eУгол наклона: §f" + Math.round(angle * 100) + "%"),
                 Math.min(angle, 1.5F) / 1.5D) {
@@ -111,7 +125,6 @@ public class AppearanceScreen extends Screen {
             }
         });
 
-        // 5. Безумная пружинная физика: от 0% до 300%!
         this.addRenderableWidget(new AbstractSliderButton(cx - 110, topY + 76, 220, 17,
                 Component.literal("§6Прыгучесть (Физика): §f" + Math.round(physics * 100) + "%"),
                 Math.min(physics, 3.0F) / 3.0D) {
@@ -127,7 +140,6 @@ public class AppearanceScreen extends Screen {
             }
         });
 
-        // 6. Переключатель отображения поверх брони
         this.addRenderableWidget(Button.builder(
                 Component.literal("§fПоверх брони: " + (showOnArmor ? "§aВКЛ" : "§cВЫКЛ")),
                 b -> {
@@ -139,7 +151,6 @@ public class AppearanceScreen extends Screen {
                 .build()
         );
 
-        // Кнопка возврата
         this.addRenderableWidget(Button.builder(
                 Component.literal("← Назад к Древу Навыков"),
                 b -> this.minecraft.setScreen(new SkillTreeScreen(player, false)))
@@ -147,13 +158,18 @@ public class AppearanceScreen extends Screen {
                 .build()
         );
 
-        // Пасхалка с 3 предупреждениями
-        if (!isMommy) {
+        // Кнопка эволюции Мамочек (3 ступени, у каждой 3 предупреждения!)
+        if (tier < 3) {
+            String baseName = switch (tier) {
+                case 0 -> "§4§lСТАТЬ МАМОЧКОЙ (3 БЛОКА)";
+                case 1 -> "§5§lМЕГА-МАМОЧКА (6 БЛОКОВ)";
+                default -> "§6§lГИГА-МАМОЧКА (12 БЛОКОВ!)";
+            };
             String btnLabel = switch (warningStage) {
-                case 0 -> "§4§lСТАТЬ МАМОЧКОЙ (НЕ НАЖИМАЙ!)";
-                case 1 -> "§e⚠ ЭТО НАВСЕГДА! НАЗАД ДОРОГИ НЕТ! (1/3)";
-                case 2 -> "§6⚠ ТЫ ТОЧНО УВЕРЕН?! ОТМЕНИТЬ НЕЛЬЗЯ! (2/3)";
-                default -> "§4§l☠ ПОСЛЕДНЕЕ ПРЕДУПРЕЖДЕНИЕ! ЖМИ! (3/3)";
+                case 0 -> baseName;
+                case 1 -> "§e⚠ НАЗАД ДОРОГИ НЕ БУДЕТ! (1/3)";
+                case 2 -> "§6⚠ ТЫ ТОЧНО УВЕРЕН?! (2/3)";
+                default -> "§4§l☠ ПОДТВЕРДИТЬ ЭВОЛЮЦИЮ! (3/3)";
             };
 
             this.addRenderableWidget(Button.builder(
@@ -161,16 +177,19 @@ public class AppearanceScreen extends Screen {
                     b -> {
                         if (warningStage < 3) {
                             warningStage++;
-                            player.playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 1.0f, 0.6f);
+                            player.playSound(SoundEvents.WARDEN_HEARTBEAT, 1.0f, 0.7f);
                             refreshButtons();
                         } else {
-                            player.addTag("gsu_mommy");
-                            bustSize = 6.0F;
-                            ClientPlayNetworking.send(new ModNetworking.ActionPayload("become_mommy", 0.0F));
+                            if (tier == 0) { player.addTag("gsu_mommy"); bustSize = 6.0F; }
+                            else if (tier == 1) { player.addTag("gsu_mega_mommy"); bustSize = 35.0F; }
+                            else { player.addTag("gsu_giga_mommy"); bustSize = 150.0F; }
+
+                            warningStage = 0;
+                            ClientPlayNetworking.send(new ModNetworking.ActionPayload("evolve_mommy", 0.0F));
                             refreshButtons();
                         }
                     })
-                    .bounds(this.width - 250, this.height - 28, 240, 20)
+                    .bounds(this.width - 255, this.height - 28, 245, 20)
                     .build()
             );
         }
@@ -181,14 +200,13 @@ public class AppearanceScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
         int cx = this.width / 2;
         int topY = this.height / 2 - 72;
-        boolean isMommy = player.getTags().contains("gsu_mommy");
 
         graphics.drawCenteredString(this.font, Component.literal("§d§lБЕЗУМНАЯ СТУДИЯ ВНЕШНОСТИ"), cx, topY - 24, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, Component.literal("§7Все 6 параметров видны другим игрокам в реальном времени!"), cx, topY - 12, 0xAAAAAA);
+        graphics.drawCenteredString(this.font, Component.literal("§7Эволюция Мамочки открывает особую ветку талантов в Книге!"), cx, topY - 12, 0xAAAAAA);
 
-        if (warningStage > 0 && !isMommy) {
+        if (warningStage > 0) {
             graphics.drawCenteredString(this.font,
-                    Component.literal("§c§lВНИМАНИЕ: После превращения вернуть обычный рост будет НЕВОЗМОЖНО!"),
+                    Component.literal("§c§lВНИМАНИЕ: Это превращение НЕОБРАТИМО!"),
                     cx, this.height - 45, 0xFF5555);
         }
     }
