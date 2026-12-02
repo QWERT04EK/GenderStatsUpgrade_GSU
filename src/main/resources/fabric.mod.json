@@ -8,14 +8,17 @@
 		"Me!"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://fabricmc.net",
+		"sources": "https://github.com"
 	},
 	"license": "CC0-1.0",
 	"icon": "assets/modgenderstatsupgrade/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [
+			"com.qwert04ek.genderstatsupgrade.ModGenderStatsUpgrade"
+		],
+		"client": [
 			"com.qwert04ek.genderstatsupgrade.ModGenderStatsUpgrade"
 		]
 	},
