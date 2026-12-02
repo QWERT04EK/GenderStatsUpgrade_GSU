@@ -199,5 +199,25 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
             if (entity instanceof ServerPlayer target) {
                 ModNetworking.broadcastVisuals(target);
             }
-        });
+        });    }
 
+    @Override
+    public void onInitializeClient() {
+        ModNetworking.registerClient();
+        LivingEntityFeatureRendererRegistrationCallback.register((entityType, entityRenderer, registrationHelper, context) -> {
+            if (entityType == EntityType.PLAYER && entityRenderer instanceof PlayerRenderer playerRenderer) {
+                registrationHelper.register(new GenderFeatureRenderer(playerRenderer));
+            }
+        });
+    }
+}
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            for (String tag : oldPlayer.getTags()) {
+                if (tag.startsWith("gsu_")) {
+                    newPlayer.addTag(tag);
+                }
+            }
+            applyTreeAttributes(newPlayer);
+            newPlayer.setHealth(newPlayer.getMaxHealth());
+            ModNetworking.broadcastVisuals(newPlayer);
+        });
