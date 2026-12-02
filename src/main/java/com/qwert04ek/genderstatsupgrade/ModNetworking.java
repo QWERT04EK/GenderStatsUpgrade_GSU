@@ -85,16 +85,20 @@ public class ModNetworking {
             String act = payload.action();
             float val = payload.value();
 
-            context.server().execute(() -> {
+                        context.server().execute(() -> {
                 if (act.equals("choose_boy") || act.equals("choose_girl")) {
                     ModGenderStatsUpgrade.handleChooseGender(player, act.equals("choose_boy") ? "boy" : "girl");
                 } else if (act.startsWith("unlock_")) {
                     ModGenderStatsUpgrade.handleUnlockNode(player, act.substring(7));
                 } else if (act.startsWith("vis_")) {
                     ModGenderStatsUpgrade.handleUpdateVisual(player, act.substring(4), val);
-                } else if (act.equals("become_mommy")) {
-                    ModGenderStatsUpgrade.handleBecomeMommy(player);
+                } else if (act.equals("evolve_mommy")) {
+                    ModGenderStatsUpgrade.handleEvolveMommy(player);
+                } else if (act.equals("cast_endless_love")) {
+                    ModGenderStatsUpgrade.handleEndlessLove(player);
                 }
+            });
+
             });
         });
     }
