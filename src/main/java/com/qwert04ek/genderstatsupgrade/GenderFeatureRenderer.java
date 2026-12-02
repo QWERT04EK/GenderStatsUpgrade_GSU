@@ -17,9 +17,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.core.Direction;
-
-import java.util.Set;
+import net.minecraft.util.Mth;
 
 public class GenderFeatureRenderer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     private final ModelPart leftBust;
@@ -32,32 +30,31 @@ public class GenderFeatureRenderer extends RenderLayer<AbstractClientPlayer, Pla
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
 
-        // Берём текстуру строго из верхней зоны груди (u=20..28, v=21..25), исключая заднюю невидимую стенку
-        Set<Direction> visibleFaces = Set.of(Direction.NORTH, Direction.UP, Direction.DOWN, Direction.EAST, Direction.WEST);
-
+        // Компактные округлые формы 3.6 x 3.6 x 2.6 (не вытянутые в палку!)
+        // UV (20, 21) и (24, 21) берут пиксели строго с центра груди скина
         root.addOrReplaceChild("left_bust",
                 CubeListBuilder.create()
                         .texOffs(20, 21)
-                        .addBox(-3.6F, 0.0F, -2.0F, 3.6F, 3.6F, 2.0F, CubeDeformation.NONE, 1.0F, 1.0F),
+                        .addBox(-3.75F, 0.0F, -2.2F, 3.65F, 3.6F, 2.6F),
                 PartPose.ZERO);
 
         root.addOrReplaceChild("right_bust",
                 CubeListBuilder.create()
                         .texOffs(24, 21)
-                        .addBox(0.0F, 0.0F, -2.0F, 3.6F, 3.6F, 2.0F, CubeDeformation.NONE, 1.0F, 1.0F),
+                        .addBox(0.10F, 0.0F, -2.2F, 3.65F, 3.6F, 2.6F),
                 PartPose.ZERO);
 
-        // Второй слой одежды (координаты u=20..28, v=37..41) для платьев/фартуков/куртки
+        // Второй слой одежды (платье/фартук/куртка: UV 20,37 и 24,37)
         root.addOrReplaceChild("left_overlay",
                 CubeListBuilder.create()
                         .texOffs(20, 37)
-                        .addBox(-3.6F, 0.0F, -2.0F, 3.6F, 3.6F, 2.0F, new CubeDeformation(0.24F)),
+                        .addBox(-3.75F, 0.0F, -2.2F, 3.65F, 3.6F, 2.6F, new CubeDeformation(0.22F)),
                 PartPose.ZERO);
 
         root.addOrReplaceChild("right_overlay",
                 CubeListBuilder.create()
                         .texOffs(24, 37)
-                        .addBox(0.0F, 0.0F, -2.0F, 3.6F, 3.6F, 2.0F, new CubeDeformation(0.24F)),
+                        .addBox(0.10F, 0.0F, -2.2F, 3.65F, 3.6F, 2.6F, new CubeDeformation(0.22F)),
                 PartPose.ZERO);
 
         ModelPart baked = LayerDefinition.create(mesh, 64, 64).bakeRoot();
@@ -76,22 +73,27 @@ public class GenderFeatureRenderer extends RenderLayer<AbstractClientPlayer, Pla
         boolean isGirl = (data != null && data.isGirl()) || player.getTags().contains("gsu_girl");
         if (!isGirl) return;
 
-        boolean isMommy = (data != null && data.isMommy()) || player.getTags().contains("gsu_mommy");
         float rawSize = (data != null) ? data.bustSize() : 1.0F;
         if (rawSize <= 0.02F) return;
 
-        // Плавная формула естественного масштаба (поддерживает от 0.0 до 4.0 и секретные 8.0 у Мамочки)
-        float depthScale = Math.min(rawSize, isMommy ? 4.2F : 2.3F);
-        float heightScale = 0.85F + Math.min(rawSize, 5.0F) * 0.14F;
-        float widthScale = 0.94F + Math.min(rawSize, 6.0F) * 0.04F;
+        // Гармоничное масштабирование всех осей (чтобы сохранялась округлая форма, а не прямоугольная доска)
+        float sizeFactor = (float) Math.sqrt(rawSize); // плавный рост от 0.0 до ~2.8 при 800%
+        float scaleX = 0.88F + sizeFactor * 0.16F;
+        float scaleY = 0.85F + sizeFactor * 0.28F;
+        float scaleZ = 0.65F + sizeFactor * 0.55F;
+
+        // Живая физика: лёгкое покачивание при беге и прыжке
+        float walkBounce = Mth.sin(limbSwing * 0.6662F) * limbSwingAmount * 0.025F * Math.min(sizeFactor, 2.0F);
+        float verticalVel = (float) Mth.clamp(player.getDeltaMovement().y, -0.5D, 0.5D);
+        float physicsPitch = (verticalVel * 14.0F) + (Mth.cos(limbSwing * 1.3324F) * limbSwingAmount * 3.5F);
 
         poseStack.pushPose();
         this.getParentModel().body.translateAndRotate(poseStack);
 
-        // Смещаем строго вперёд от грудной клетки, чтобы модель не проваливалась внутрь тела и не висела у пояса
-        poseStack.translate(0.0F, 0.11F, -0.06F);
-        poseStack.mulPose(Axis.XP.rotationDegrees(8.0F + Math.min(rawSize * 2.0F, 12.0F)));
-        poseStack.scale(widthScale, heightScale, depthScale);
+        // Точная посадка на верхней части грудной клетки
+        poseStack.translate(0.0F, 0.12F + walkBounce, -0.05F);
+        poseStack.mulPose(Axis.XP.rotationDegrees(12.0F + sizeFactor * 4.0F - physicsPitch));
+        poseStack.scale(scaleX, scaleY, scaleZ);
 
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityTranslucent(player.getSkin().texture()));
         int overlay = LivingEntityRenderer.getOverlayCoords(player, 0.0F);
