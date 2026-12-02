@@ -11,14 +11,22 @@ import net.minecraft.world.entity.player.Player;
 
 public class AppearanceScreen extends Screen {
     private final Player player;
-    private float currentSize;
+    private float bustSize;
+    private float cleavage;
+    private float yOffset;
+    private float angle;
     private int warningStage = 0;
 
     public AppearanceScreen(Player player) {
-        super(Component.literal("Настройка внешности"));
+        super(Component.literal("Студия внешности"));
         this.player = player;
-        ModNetworking.VisualData data = ModNetworking.CLIENT_VISUALS.get(player.getUUID());
-        this.currentSize = (data != null) ? data.bustSize() : 1.0F;
+        ModNetworking.VisualData d = ModNetworking.CLIENT_VISUALS.getOrDefault(
+                player.getUUID(), ModNetworking.VisualData.defaultData(true, player.getTags().contains("gsu_mommy"))
+        );
+        this.bustSize = d.bustSize();
+        this.cleavage = d.cleavage();
+        this.yOffset = d.yOffset();
+        this.angle = d.angle();
     }
 
     @Override
@@ -29,50 +37,97 @@ public class AppearanceScreen extends Screen {
     private void refreshButtons() {
         super.clearWidgets();
         int cx = this.width / 2;
-        int cy = this.height / 2;
+        int topY = this.height / 2 - 52;
         boolean isMommy = player.getTags().contains("gsu_mommy");
 
-        double normalSliderPos = Math.min(currentSize, 4.0F) / 4.0D;
-        this.addRenderableWidget(new AbstractSliderButton(cx - 105, cy - 25, 210, 20,
-                Component.literal("§dРазмер: §f" + Math.round(Math.min(currentSize, 4.0F) * 100) + "%"), normalSliderPos) {
+        // 1. Ползунок Размера (0% - 400%)
+        this.addRenderableWidget(new AbstractSliderButton(cx - 105, topY, 210, 18,
+                Component.literal("§dРазмер: §f" + Math.round(Math.min(bustSize, 4.0F) * 100) + "%"),
+                Math.min(bustSize, 4.0F) / 4.0D) {
             @Override
             protected void updateMessage() {
-                int percent = (int) Math.round(this.value * 400);
-                this.setMessage(Component.literal("§dРазмер: §f" + percent + "%"));
+                this.setMessage(Component.literal("§dРазмер: §f" + (int) Math.round(this.value * 400) + "%"));
             }
 
             @Override
             protected void applyValue() {
-                currentSize = (float) (this.value * 4.0D);
-                ClientPlayNetworking.send(new ModNetworking.ActionPayload("set_bust", currentSize));
+                bustSize = (float) (this.value * 4.0D);
+                ClientPlayNetworking.send(new ModNetworking.ActionPayload("vis_size", bustSize));
             }
         });
 
+        // 2. Ползунок Расхождения / Зазора (0% - 100%)
+        this.addRenderableWidget(new AbstractSliderButton(cx - 105, topY + 21, 210, 18,
+                Component.literal("§bРасхождение: §f" + Math.round(cleavage * 100) + "%"), cleavage) {
+            @Override
+            protected void updateMessage() {
+                this.setMessage(Component.literal("§bРасхождение: §f" + (int) Math.round(this.value * 100) + "%"));
+            }
+
+            @Override
+            protected void applyValue() {
+                cleavage = (float) this.value;
+                ClientPlayNetworking.send(new ModNetworking.ActionPayload("vis_cleavage", cleavage));
+            }
+        });
+
+        // 3. Ползунок Высоты посадки (0% - 100%)
+        this.addRenderableWidget(new AbstractSliderButton(cx - 105, topY + 42, 210, 18,
+                Component.literal("§aВысота посадки: §f" + Math.round(yOffset * 100) + "%"), yOffset) {
+            @Override
+            protected void updateMessage() {
+                this.setMessage(Component.literal("§aВысота посадки: §f" + (int) Math.round(this.value * 100) + "%"));
+            }
+
+            @Override
+            protected void applyValue() {
+                yOffset = (float) this.value;
+                ClientPlayNetworking.send(new ModNetworking.ActionPayload("vis_yoffset", yOffset));
+            }
+        });
+
+        // 4. Ползунок Угла наклона (0% - 100%)
+        this.addRenderableWidget(new AbstractSliderButton(cx - 105, topY + 63, 210, 18,
+                Component.literal("§eУгол наклона: §f" + Math.round(angle * 100) + "%"), angle) {
+            @Override
+            protected void updateMessage() {
+                this.setMessage(Component.literal("§eУгол наклона: §f" + (int) Math.round(this.value * 100) + "%"));
+            }
+
+            @Override
+            protected void applyValue() {
+                angle = (float) this.value;
+                ClientPlayNetworking.send(new ModNetworking.ActionPayload("vis_angle", angle));
+            }
+        });
+
+        // 5. Секретный ползунок до 800% (появляется только у Мамочки!)
         if (isMommy) {
-            double secretSliderPos = Math.max(0.0D, Math.min(currentSize, 8.0F) / 8.0D);
-            this.addRenderableWidget(new AbstractSliderButton(cx - 105, cy + 2, 210, 20,
-                    Component.literal("§4§lСЕКРЕТНЫЙ РАЗМЕР: §e" + Math.round(currentSize * 100) + "%"), secretSliderPos) {
+            this.addRenderableWidget(new AbstractSliderButton(cx - 105, topY + 86, 210, 18,
+                    Component.literal("§4§lСЕКРЕТНЫЙ РАЗМЕР: §e" + Math.round(bustSize * 100) + "%"),
+                    Math.max(0.0D, Math.min(bustSize, 8.0F) / 8.0D)) {
                 @Override
                 protected void updateMessage() {
-                    int percent = (int) Math.round(this.value * 800);
-                    this.setMessage(Component.literal("§4§lСЕКРЕТНЫЙ РАЗМЕР: §e" + percent + "%"));
+                    this.setMessage(Component.literal("§4§lСЕКРЕТНЫЙ РАЗМЕР: §e" + (int) Math.round(this.value * 800) + "%"));
                 }
 
                 @Override
                 protected void applyValue() {
-                    currentSize = (float) (this.value * 8.0D);
-                    ClientPlayNetworking.send(new ModNetworking.ActionPayload("set_bust", currentSize));
+                    bustSize = (float) (this.value * 8.0D);
+                    ClientPlayNetworking.send(new ModNetworking.ActionPayload("vis_size", bustSize));
                 }
             });
         }
 
+        // Кнопка возврата
         this.addRenderableWidget(Button.builder(
                 Component.literal("← Назад к Древу Навыков"),
                 b -> this.minecraft.setScreen(new SkillTreeScreen(player, false)))
-                .bounds(cx - 105, cy + (isMommy ? 32 : 10), 210, 20)
+                .bounds(cx - 105, topY + (isMommy ? 110 : 88), 210, 20)
                 .build()
         );
 
+        // Пасхалка с 3 предупреждениями
         if (!isMommy) {
             String btnLabel = switch (warningStage) {
                 case 0 -> "§4§lСТАТЬ МАМОЧКОЙ (НЕ НАЖИМАЙ!)";
@@ -90,7 +145,7 @@ public class AppearanceScreen extends Screen {
                             refreshButtons();
                         } else {
                             player.addTag("gsu_mommy");
-                            currentSize = 4.5F;
+                            bustSize = 4.5F;
                             ClientPlayNetworking.send(new ModNetworking.ActionPayload("become_mommy", 0.0F));
                             refreshButtons();
                         }
@@ -105,20 +160,16 @@ public class AppearanceScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         int cx = this.width / 2;
-        int cy = this.height / 2;
+        int topY = this.height / 2 - 52;
         boolean isMommy = player.getTags().contains("gsu_mommy");
 
-        graphics.drawCenteredString(this.font, Component.literal("§d§lНАСТРОЙКА ВНЕШНОСТИ"), cx, cy - 55, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, Component.literal("§7Изменения видны всем игрокам на сервере!"), cx, cy - 41, 0xAAAAAA);
+        graphics.drawCenteredString(this.font, Component.literal("§d§lСТУДИЯ ВНЕШНОСТИ"), cx, topY - 26, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, Component.literal("§7Все 4 ползунка видны другим игрокам в реальном времени!"), cx, topY - 14, 0xAAAAAA);
 
         if (warningStage > 0 && !isMommy) {
             graphics.drawCenteredString(this.font,
                     Component.literal("§c§lВНИМАНИЕ: После превращения вернуть обычный рост будет НЕВОЗМОЖНО!"),
                     cx, this.height - 45, 0xFF5555);
-        } else if (isMommy) {
-            graphics.drawCenteredString(this.font,
-                    Component.literal("§4§lРЕЖИМ МАМОЧКИ АКТИВЕН НАВСЕГДА! Доступен секретный ползунок до 800%"),
-                    cx, cy + 60, 0xFF5555);
         }
     }
 
