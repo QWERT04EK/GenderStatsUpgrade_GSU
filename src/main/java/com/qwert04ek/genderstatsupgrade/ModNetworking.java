@@ -16,12 +16,15 @@ import java.util.Map;
 import java.util.UUID;
 
 public class ModNetworking {
-    // Клиентское хранилище параметров всех игроков на сервере для 3D-рендера
     public static final Map<UUID, VisualData> CLIENT_VISUALS = new HashMap<>();
 
-    public record VisualData(boolean isGirl, float bustSize, boolean isMommy) {}
+    // Храним все гибкие настройки внешности: размер, зазор/расхождение, высоту и угол
+    public record VisualData(boolean isGirl, float bustSize, float cleavage, float yOffset, float angle, boolean isMommy) {
+        public static VisualData defaultData(boolean isGirl, boolean isMommy) {
+            return new VisualData(isGirl, isMommy ? 4.5F : 1.0F, 0.35F, 0.5F, 0.4F, isMommy);
+        }
+    }
 
-    // Пакет действий (выбор пола, прокачка, настройка внешности) -> на Сервер
     public record ActionPayload(String action, float value) implements CustomPacketPayload {
         public static final Type<ActionPayload> TYPE = new Type<>(
                 ResourceLocation.fromNamespaceAndPath(ModGenderStatsUpgrade.MOD_ID, "gsu_action")
@@ -38,8 +41,7 @@ public class ModNetworking {
         }
     }
 
-    // Пакет синхронизации внешности от Сервера ко всем Игрокам
-    public record SyncVisualPayload(UUID playerUuid, boolean isGirl, float bustSize, boolean isMommy) implements CustomPacketPayload {
+    public record SyncVisualPayload(UUID playerUuid, boolean isGirl, float bustSize, float cleavage, float yOffset, float angle, boolean isMommy) implements CustomPacketPayload {
         public static final Type<SyncVisualPayload> TYPE = new Type<>(
                 ResourceLocation.fromNamespaceAndPath(ModGenderStatsUpgrade.MOD_ID, "gsu_sync_visual")
         );
@@ -47,6 +49,9 @@ public class ModNetworking {
                 ByteBufCodecs.STRING_UTF8.map(UUID::fromString, UUID::toString), SyncVisualPayload::playerUuid,
                 ByteBufCodecs.BOOL, SyncVisualPayload::isGirl,
                 ByteBufCodecs.FLOAT, SyncVisualPayload::bustSize,
+                ByteBufCodecs.FLOAT, SyncVisualPayload::cleavage,
+                ByteBufCodecs.FLOAT, SyncVisualPayload::yOffset,
+                ByteBufCodecs.FLOAT, SyncVisualPayload::angle,
                 ByteBufCodecs.BOOL, SyncVisualPayload::isMommy,
                 SyncVisualPayload::new
         );
@@ -71,10 +76,10 @@ public class ModNetworking {
                     ModGenderStatsUpgrade.handleChooseGender(player, act.equals("choose_boy") ? "boy" : "girl");
                 } else if (act.startsWith("unlock_")) {
                     ModGenderStatsUpgrade.handleUnlockNode(player, act.substring(7));
-                } else if (act.equals("set_bust")) {
-                    ModGenderStatsUpgrade.handleSetBust(player, val);
+                } else if (act.startsWith("vis_")) {
+                    ModGenderStatsUpgrade.handleUpdateVisual(player, act.substring(4), val);
                 } else if (act.equals("become_mommy")) {
-    ModGenderStatsUpgrade.handleBecomeMommy(player);
+                    ModGenderStatsUpgrade.handleBecomeMommy(player);
                 }
             });
         });
@@ -83,7 +88,9 @@ public class ModNetworking {
     public static void registerClient() {
         ClientPlayNetworking.registerGlobalReceiver(SyncVisualPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> {
-                CLIENT_VISUALS.put(payload.playerUuid(), new VisualData(payload.isGirl(), payload.bustSize(), payload.isMommy()));
+                CLIENT_VISUALS.put(payload.playerUuid(), new VisualData(
+                        payload.isGirl(), payload.bustSize(), payload.cleavage(), payload.yOffset(), payload.angle(), payload.isMommy()
+                ));
             });
         });
     }
@@ -91,9 +98,9 @@ public class ModNetworking {
     public static void broadcastVisuals(ServerPlayer target) {
         boolean isGirl = target.getTags().contains("gsu_girl");
         boolean isMommy = target.getTags().contains("gsu_mommy");
-        float size = ModGenderStatsUpgrade.getServerBustSize(target);
+        VisualData d = ModGenderStatsUpgrade.getServerVisual(target, isGirl, isMommy);
 
-        SyncVisualPayload packet = new SyncVisualPayload(target.getUUID(), isGirl, size, isMommy);
+        SyncVisualPayload packet = new SyncVisualPayload(target.getUUID(), isGirl, d.bustSize(), d.cleavage(), d.yOffset(), d.angle(), isMommy);
         ServerPlayNetworking.send(target, packet);
         for (ServerPlayer other : PlayerLookup.tracking(target)) {
             if (other != target) {
