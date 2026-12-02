@@ -36,11 +36,12 @@ import java.util.UUID;
 
 public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializer {
     public static final String MOD_ID = "modgenderstatsupgrade";
-    private static final Map<UUID, Float> SERVER_BUST_SIZE = new HashMap<>();
+        private static final Map<UUID, ModNetworking.VisualData> SERVER_VISUALS = new HashMap<>();
 
-    public static float getServerBustSize(Player player) {
-        return SERVER_BUST_SIZE.getOrDefault(player.getUUID(), 1.0F);
+    public static ModNetworking.VisualData getServerVisual(Player player, boolean isGirl, boolean isMommy) {
+        return SERVER_VISUALS.computeIfAbsent(player.getUUID(), id -> ModNetworking.VisualData.defaultData(isGirl, isMommy));
     }
+
 
     public static final Item DESTINY_BOOK = new Item(new Item.Properties().stacksTo(1)) {
         @Override
@@ -81,17 +82,30 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
             player.displayClientMessage(Component.literal("§9§lВы стали мальчиком! Откройте книгу снова для прокачки!"), true);
         } else {
             player.addTag("gsu_girl");
-            SERVER_BUST_SIZE.put(player.getUUID(), 1.0F);
+           SERVER_VISUALS.put(player.getUUID(), ModNetworking.VisualData.defaultData(true, false));, 1.0F);
             player.displayClientMessage(Component.literal("§d§lВы стали девочкой! Откройте книгу для прокачки и внешности!"), true);
         }
         ModNetworking.broadcastVisuals(player);
     }
 
-    public static void handleSetBust(ServerPlayer player, float size) {
+        public static void handleUpdateVisual(ServerPlayer player, String param, float value) {
         if (!player.getTags().contains("gsu_girl")) return;
-        float maxLimit = player.getTags().contains("gsu_mommy") ? 8.0F : 4.0F;
-        float clamped = Math.max(0.0F, Math.min(maxLimit, size));
-        SERVER_BUST_SIZE.put(player.getUUID(), clamped);
+        boolean isMommy = player.getTags().contains("gsu_mommy");
+        ModNetworking.VisualData cur = getServerVisual(player, true, isMommy);
+
+        float size = cur.bustSize();
+        float cleavage = cur.cleavage();
+        float yOffset = cur.yOffset();
+        float angle = cur.angle();
+
+        switch (param) {
+            case "size" -> size = Math.max(0.0F, Math.min(isMommy ? 8.0F : 4.0F, value));
+            case "cleavage" -> cleavage = Math.max(0.0F, Math.min(1.0F, value));
+            case "yoffset" -> yOffset = Math.max(0.0F, Math.min(1.0F, value));
+            case "angle" -> angle = Math.max(0.0F, Math.min(1.0F, value));
+        }
+
+        SERVER_VISUALS.put(player.getUUID(), new ModNetworking.VisualData(true, size, cleavage, yOffset, angle, isMommy));
         ModNetworking.broadcastVisuals(player);
     }
 
@@ -99,7 +113,9 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         if (!player.getTags().contains("gsu_girl") || player.getTags().contains("gsu_mommy")) return;
 
         player.addTag("gsu_mommy");
-        SERVER_BUST_SIZE.put(player.getUUID(), 4.5F);
+        ModNetworking.VisualData cur = getServerVisual(player, true, true);
+        SERVER_VISUALS.put(player.getUUID(), new ModNetworking.VisualData(true, 4.5F, cur.cleavage(), cur.yOffset(), cur.angle(), true));
+
         player.level().playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_SCREAM, SoundSource.PLAYERS, 1.0f, 0.7f);
         player.level().playSound(null, player.blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 0.8f, 0.8f);
         player.displayClientMessage(Component.literal("§4§lПУТИ НАЗАД НЕТ! Вы стали Мамочкой навсегда (открыт секретный ползунок 800%)!"), true);
@@ -107,6 +123,7 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         applyTreeAttributes(player);
         ModNetworking.broadcastVisuals(player);
     }
+
 
     public static void handleUnlockNode(ServerPlayer player, String nodeId) {
         String tag = "gsu_node_" + nodeId;
