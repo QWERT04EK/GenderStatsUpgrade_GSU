@@ -82,7 +82,7 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
             player.displayClientMessage(Component.literal("§9§lВы стали мальчиком! Откройте книгу снова для прокачки!"), true);
         } else {
             player.addTag("gsu_girl");
-           SERVER_VISUALS.put(player.getUUID(), ModNetworking.VisualData.defaultData(true, false));, 1.0F);
+           SERVER_VISUALS.put(player.getUUID(), ModNetworking.VisualData.defaultData(true, false));
             player.displayClientMessage(Component.literal("§d§lВы стали девочкой! Откройте книгу для прокачки и внешности!"), true);
         }
         ModNetworking.broadcastVisuals(player);
