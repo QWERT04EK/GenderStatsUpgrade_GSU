@@ -1,9 +1,14 @@
 package com.qwert04ek.genderstatsupgrade;
 
+import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -23,10 +29,18 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
-public class ModGenderStatsUpgrade implements ModInitializer {
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializer {
     public static final String MOD_ID = "modgenderstatsupgrade";
+    private static final Map<UUID, Float> SERVER_BUST_SIZE = new HashMap<>();
+
+    public static float getServerBustSize(Player player) {
+        return SERVER_BUST_SIZE.getOrDefault(player.getUUID(), 1.0F);
+    }
 
     public static final Item DESTINY_BOOK = new Item(new Item.Properties().stacksTo(1)) {
         @Override
@@ -42,11 +56,11 @@ public class ModGenderStatsUpgrade implements ModInitializer {
                     Minecraft.getInstance().setScreen(new GenderSelectScreen(
                             () -> {
                                 player.addTag("gsu_boy");
-                                ClientPlayNetworking.send(new ModNetworking.ActionPayload("choose_boy"));
+                                ClientPlayNetworking.send(new ModNetworking.ActionPayload("choose_boy", 0.0F));
                             },
                             () -> {
                                 player.addTag("gsu_girl");
-                                ClientPlayNetworking.send(new ModNetworking.ActionPayload("choose_girl"));
+                                ClientPlayNetworking.send(new ModNetworking.ActionPayload("choose_girl", 0.0F));
                             }
                     ));
                 }
@@ -58,7 +72,6 @@ public class ModGenderStatsUpgrade implements ModInitializer {
     public static void handleChooseGender(ServerPlayer player, String type) {
         if (player.getTags().contains("gsu_boy") || player.getTags().contains("gsu_girl")) return;
 
-        // Временный спецэффект перерождения (4 секунды)
         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 80, 0, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 90, 0, false, false));
         player.level().playSound(null, player.blockPosition(), SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 0.8f, 1.1f);
@@ -68,8 +81,33 @@ public class ModGenderStatsUpgrade implements ModInitializer {
             player.displayClientMessage(Component.literal("§9§lВы стали мальчиком! Откройте книгу снова для прокачки!"), true);
         } else {
             player.addTag("gsu_girl");
-            player.displayClientMessage(Component.literal("§d§lВы стали девочкой! Откройте книгу снова для прокачки!"), true);
+            SERVER_BUST_SIZE.put(player.getUUID(), 1.0F);
+            player.displayClientMessage(Component.literal("§d§lВы стали девочкой! Откройте книгу для прокачки и внешности!"), true);
         }
+        ModNetworking.broadcastVisuals(player);
+    }
+
+    public static void handleSetBust(ServerPlayer player, float size) {
+        if (!player.getTags().contains("gsu_girl")) return;
+        float clamped = Math.max(0.0F, Math.min(2.0F, size));
+        SERVER_BUST_SIZE.put(player.getUUID(), clamped);
+        ModNetworking.broadcastVisuals(player);
+    }
+
+    public static void handleToggleMommy(ServerPlayer player) {
+        if (!player.getTags().contains("gsu_girl")) return;
+
+        if (player.getTags().contains("gsu_mommy")) {
+            player.removeTag("gsu_mommy");
+            player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+            player.displayClientMessage(Component.literal("§aВы вернулись к обычному размеру!"), true);
+        } else {
+            player.addTag("gsu_mommy");
+            player.level().playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_SCREAM, SoundSource.PLAYERS, 1.0f, 0.7f);
+            player.displayClientMessage(Component.literal("§4§lВЫ НАЖАЛИ НА КНОПКУ! Рост 3 блока и тяжёлая ноша..."), true);
+        }
+        applyTreeAttributes(player);
+        ModNetworking.broadcastVisuals(player);
     }
 
     public static void handleUnlockNode(ServerPlayer player, String nodeId) {
@@ -93,7 +131,6 @@ public class ModGenderStatsUpgrade implements ModInitializer {
     }
 
     public static void applyTreeAttributes(Player player) {
-        // Ветка Мальчика
         if (player.getTags().contains("gsu_node_boy_1"))
             setAttr(player.getAttribute(Attributes.ATTACK_DAMAGE), "boy_1", 2.0);
         if (player.getTags().contains("gsu_node_boy_2"))
@@ -107,7 +144,6 @@ public class ModGenderStatsUpgrade implements ModInitializer {
             setAttr(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE), "boy_4_rng", 1.0);
         }
 
-        // Ветка Девочки
         if (player.getTags().contains("gsu_node_girl_1"))
             setAttr(player.getAttribute(Attributes.MOVEMENT_SPEED), "girl_1", 0.02);
         if (player.getTags().contains("gsu_node_girl_2")) {
@@ -122,6 +158,15 @@ public class ModGenderStatsUpgrade implements ModInitializer {
             setAttr(player.getAttribute(Attributes.MOVEMENT_SPEED), "girl_4_spd", 0.025);
             setAttr(player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), "girl_4_rng", 1.5);
         }
+
+        AttributeInstance scaleAttr = player.getAttribute(Attributes.SCALE);
+        ResourceLocation mommyScaleId = ResourceLocation.fromNamespaceAndPath(MOD_ID, "mommy_scale");
+        if (player.getTags().contains("gsu_mommy")) {
+            setAttr(scaleAttr, "mommy_scale", 0.5);
+            player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, Integer.MAX_VALUE, 0, false, false));
+        } else if (scaleAttr != null && scaleAttr.hasModifier(mommyScaleId)) {
+            scaleAttr.removeModifier(mommyScaleId);
+        }
     }
 
     private static void setAttr(AttributeInstance attr, String name, double amount) {
@@ -133,12 +178,14 @@ public class ModGenderStatsUpgrade implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        ModNetworking.register();
+        ModNetworking.registerServer();
         Registry.register(BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath(MOD_ID, "destiny_book"), DESTINY_BOOK);
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             applyTreeAttributes(player);
+            ModNetworking.broadcastVisuals(player);
+
             if (!player.getTags().contains("gsu_got_book")) {
                 ItemStack book = new ItemStack(DESTINY_BOOK);
                 book.set(DataComponents.CUSTOM_NAME, Component.literal("§6§lКнига Судьбы"));
@@ -148,15 +195,9 @@ public class ModGenderStatsUpgrade implements ModInitializer {
             }
         });
 
-        // После смерти переносим все теги выбора и древа навыков и восстанавливаем статы!
-        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            for (String tag : oldPlayer.getTags()) {
-                if (tag.startsWith("gsu_")) {
-                    newPlayer.addTag(tag);
-                }
+        EntityTrackingEvents.START_TRACKING.register((entity, player) -> {
+            if (entity instanceof ServerPlayer target) {
+                ModNetworking.broadcastVisuals(target);
             }
-            applyTreeAttributes(newPlayer);
-            newPlayer.setHealth(newPlayer.getMaxHealth());
         });
-    }
-}
+
