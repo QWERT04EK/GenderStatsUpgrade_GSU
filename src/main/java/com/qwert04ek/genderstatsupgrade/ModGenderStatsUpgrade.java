@@ -88,7 +88,7 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         ModNetworking.broadcastVisuals(player);
     }
 
-        public static void handleUpdateVisual(ServerPlayer player, String param, float value) {
+            public static void handleUpdateVisual(ServerPlayer player, String param, float value) {
         if (!player.getTags().contains("gsu_girl")) return;
         boolean isMommy = player.getTags().contains("gsu_mommy");
         ModNetworking.VisualData cur = getServerVisual(player, true, isMommy);
@@ -97,15 +97,19 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         float cleavage = cur.cleavage();
         float yOffset = cur.yOffset();
         float angle = cur.angle();
+        float physics = cur.physics();
+        boolean armor = cur.showOnArmor();
 
         switch (param) {
-            case "size" -> size = Math.max(0.0F, Math.min(isMommy ? 8.0F : 4.0F, value));
-            case "cleavage" -> cleavage = Math.max(0.0F, Math.min(1.0F, value));
+            case "size" -> size = Math.max(0.0F, Math.min(isMommy ? 10.0F : 5.0F, value));
+            case "cleavage" -> cleavage = Math.max(0.0F, Math.min(1.5F, value));
             case "yoffset" -> yOffset = Math.max(0.0F, Math.min(1.0F, value));
-            case "angle" -> angle = Math.max(0.0F, Math.min(1.0F, value));
+            case "angle" -> angle = Math.max(0.0F, Math.min(1.5F, value));
+            case "physics" -> physics = Math.max(0.0F, Math.min(3.0F, value));
+            case "armor" -> armor = (value > 0.5F);
         }
 
-        SERVER_VISUALS.put(player.getUUID(), new ModNetworking.VisualData(true, size, cleavage, yOffset, angle, isMommy));
+        SERVER_VISUALS.put(player.getUUID(), new ModNetworking.VisualData(true, size, cleavage, yOffset, angle, physics, armor, isMommy));
         ModNetworking.broadcastVisuals(player);
     }
 
@@ -114,15 +118,16 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
 
         player.addTag("gsu_mommy");
         ModNetworking.VisualData cur = getServerVisual(player, true, true);
-        SERVER_VISUALS.put(player.getUUID(), new ModNetworking.VisualData(true, 4.5F, cur.cleavage(), cur.yOffset(), cur.angle(), true));
+        SERVER_VISUALS.put(player.getUUID(), new ModNetworking.VisualData(true, 6.0F, cur.cleavage(), cur.yOffset(), cur.angle(), cur.physics(), cur.showOnArmor(), true));
 
         player.level().playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_SCREAM, SoundSource.PLAYERS, 1.0f, 0.7f);
         player.level().playSound(null, player.blockPosition(), SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 0.8f, 0.8f);
-        player.displayClientMessage(Component.literal("§4§lПУТИ НАЗАД НЕТ! Вы стали Мамочкой навсегда (открыт секретный ползунок 800%)!"), true);
+        player.displayClientMessage(Component.literal("§4§lПУТИ НАЗАД НЕТ! Вы стали Мамочкой навсегда (размер открыт до 1000%)!"), true);
 
         applyTreeAttributes(player);
         ModNetworking.broadcastVisuals(player);
     }
+
 
 
     public static void handleUnlockNode(ServerPlayer player, String nodeId) {
