@@ -18,6 +18,11 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 public class GenderFeatureRenderer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     private final ModelPart leftBust;
@@ -25,29 +30,34 @@ public class GenderFeatureRenderer extends RenderLayer<AbstractClientPlayer, Pla
     private final ModelPart leftOverlay;
     private final ModelPart rightOverlay;
 
+    // Хранилище инерции пружинной физики для каждого игрока
+    private static final Map<UUID, float[]> SPRING_STATE = new HashMap<>();
+
     public GenderFeatureRenderer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
 
+        // Округлый анатомический профиль (3.3 x 3.3 x 2.5)
         root.addOrReplaceChild("left_bust",
                 CubeListBuilder.create().texOffs(20, 21)
-                        .addBox(-3.2F, 0.0F, -2.0F, 3.2F, 3.2F, 2.4F),
+                        .addBox(-3.3F, 0.0F, -2.1F, 3.3F, 3.3F, 2.5F),
                 PartPose.ZERO);
 
         root.addOrReplaceChild("right_bust",
                 CubeListBuilder.create().texOffs(24, 21)
-                        .addBox(0.0F, 0.0F, -2.0F, 3.2F, 3.2F, 2.4F),
+                        .addBox(0.0F, 0.0F, -2.1F, 3.3F, 3.3F, 2.5F),
                 PartPose.ZERO);
 
+        // Внешний слой одежды (куртка/платье)
         root.addOrReplaceChild("left_overlay",
                 CubeListBuilder.create().texOffs(20, 37)
-                        .addBox(-3.2F, 0.0F, -2.0F, 3.2F, 3.2F, 2.4F, new CubeDeformation(0.18F)),
+                        .addBox(-3.3F, 0.0F, -2.1F, 3.3F, 3.3F, 2.5F, new CubeDeformation(0.20F)),
                 PartPose.ZERO);
 
         root.addOrReplaceChild("right_overlay",
                 CubeListBuilder.create().texOffs(24, 37)
-                        .addBox(0.0F, 0.0F, -2.0F, 3.2F, 3.2F, 2.4F, new CubeDeformation(0.18F)),
+                        .addBox(0.0F, 0.0F, -2.1F, 3.3F, 3.3F, 2.5F, new CubeDeformation(0.20F)),
                 PartPose.ZERO);
 
         ModelPart baked = LayerDefinition.create(mesh, 64, 64).bakeRoot();
@@ -66,45 +76,62 @@ public class GenderFeatureRenderer extends RenderLayer<AbstractClientPlayer, Pla
         boolean isGirl = (data != null && data.isGirl()) || player.getTags().contains("gsu_girl");
         if (!isGirl) return;
 
-        float rawSize = (data != null) ? data.bustSize() : 1.0F;
+        boolean showOnArmor = (data == null) || data.showOnArmor();
+        boolean hasChestplate = !player.getItemBySlot(EquipmentSlot.CHEST).isEmpty();
+        if (hasChestplate && !showOnArmor) return;
+
+        float rawSize = (data != null) ? data.bustSize() : 1.2F;
         if (rawSize <= 0.02F) return;
 
-        float cleavage = (data != null) ? data.cleavage() : 0.35F; // 0.0 .. 1.0 (расхождение в стороны)
-        float yOffset = (data != null) ? data.yOffset() : 0.5F;    // 0.0 .. 1.0 (высота)
-        float angle = (data != null) ? data.angle() : 0.4F;        // 0.0 .. 1.0 (угол наклона)
+        float cleavage = (data != null) ? data.cleavage() : 0.35F; // 0.0 .. 1.5
+        float yOffset = (data != null) ? data.yOffset() : 0.5F;    // 0.0 .. 1.0
+        float angle = (data != null) ? data.angle() : 0.45F;       // 0.0 .. 1.5
+        float physics = (data != null) ? data.physics() : 1.0F;    // 0.0 .. 3.0
 
+        // Гармоничный масштаб вплоть до 1000% (rawSize = 10.0)
         float sizeFactor = (float) Math.sqrt(rawSize);
-        float scaleX = 0.90F + sizeFactor * 0.14F;
-        float scaleY = 0.88F + sizeFactor * 0.22F;
-        float scaleZ = 0.55F + sizeFactor * 0.50F;
+        float armorBonus = hasChestplate ? 1.12F : 1.0F;
+        float scaleX = (0.90F + sizeFactor * 0.14F) * armorBonus;
+        float scaleY = (0.88F + sizeFactor * 0.22F) * armorBonus;
+        float scaleZ = (0.55F + sizeFactor * 0.52F) * armorBonus;
 
-        float walkBounce = Mth.sin(limbSwing * 0.6662F) * limbSwingAmount * 0.02F * Math.min(sizeFactor, 2.0F);
-        float verticalVel = (float) Mth.clamp(player.getDeltaMovement().y, -0.5D, 0.5D);
-        float physicsPitch = (verticalVel * 12.0F) + (Mth.cos(limbSwing * 1.3324F) * limbSwingAmount * 3.0F);
+        // Пружинная физика (Spring Physics): инерция по вертикали и при повороте тела!
+        float[] spring = SPRING_STATE.computeIfAbsent(player.getUUID(), id -> new float[]{0.0F, 0.0F, player.yBodyRot});
+        float targetVelY = (float) Mth.clamp(player.getDeltaMovement().y, -0.8D, 0.8D);
+        float bodyRotDiff = Mth.wrapDegrees(player.yBodyRot - spring[2]);
+        spring[2] = player.yBodyRot;
+
+        // Упругий отклик пружины (умножается на ползунок Физики до 300%)
+        spring[1] += ((-targetVelY * 18.0F) - spring[0]) * 0.18F;
+        spring[1] *= 0.78F; // затухание
+        spring[0] += spring[1];
+
+        float walkWave = Mth.sin(limbSwing * 0.6662F) * limbSwingAmount * 4.5F * physics;
+        float dynamicPitch = (spring[0] * physics) + walkWave;
+        float dynamicYaw = Mth.clamp(bodyRotDiff * 0.35F * physics, -18.0F, 18.0F);
 
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityTranslucent(player.getSkin().texture()));
         int overlay = LivingEntityRenderer.getOverlayCoords(player, 0.0F);
 
-        renderHalf(poseStack, consumer, packedLight, overlay, true, sizeFactor, cleavage, yOffset, angle, walkBounce, physicsPitch, scaleX, scaleY, scaleZ);
-        renderHalf(poseStack, consumer, packedLight, overlay, false, sizeFactor, cleavage, yOffset, angle, walkBounce, physicsPitch, scaleX, scaleY, scaleZ);
+        renderHalf(poseStack, consumer, packedLight, overlay, true, cleavage, yOffset, angle, dynamicPitch, dynamicYaw, hasChestplate, scaleX, scaleY, scaleZ);
+        renderHalf(poseStack, consumer, packedLight, overlay, false, cleavage, yOffset, angle, dynamicPitch, dynamicYaw, hasChestplate, scaleX, scaleY, scaleZ);
     }
 
     private void renderHalf(PoseStack poseStack, VertexConsumer consumer, int light, int overlay, boolean isLeft,
-                            float sizeFactor, float cleavage, float yOffset, float angle,
-                            float walkBounce, float physicsPitch, float sx, float sy, float sz) {
+                            float cleavage, float yOffset, float angle, float dynamicPitch, float dynamicYaw,
+                            boolean hasChestplate, float sx, float sy, float sz) {
         poseStack.pushPose();
         this.getParentModel().body.translateAndRotate(poseStack);
 
         float sideSign = isLeft ? -1.0F : 1.0F;
-        // Ползунок Расхождения (cleavage) раздвигает половинки в стороны и поворачивает их наружу!
-        float spreadX = sideSign * (0.005F + cleavage * 0.055F);
-        // Ползунок Высоты (yOffset) двигает по вертикали торса
-        float posY = 0.06F + (1.0F - yOffset) * 0.12F + walkBounce;
-        // Ползунок Угла (angle) меняет наклон
-        float tiltX = 4.0F + angle * 26.0F - physicsPitch;
-        float spreadYaw = sideSign * (cleavage * 14.0F);
+        float spreadX = sideSign * (0.004F + cleavage * 0.055F);
+        float posY = 0.05F + (1.0F - yOffset) * 0.13F;
+        float posZ = hasChestplate ? -0.085F : -0.055F;
 
-        poseStack.translate(spreadX, posY, -0.055F);
+        float tiltX = 4.0F + angle * 24.0F - dynamicPitch;
+        float spreadYaw = sideSign * (cleavage * 14.0F) + dynamicYaw;
+
+        poseStack.translate(spreadX, posY, posZ);
         poseStack.mulPose(Axis.YP.rotationDegrees(spreadYaw));
         poseStack.mulPose(Axis.XP.rotationDegrees(tiltX));
         poseStack.scale(sx, sy, sz);
