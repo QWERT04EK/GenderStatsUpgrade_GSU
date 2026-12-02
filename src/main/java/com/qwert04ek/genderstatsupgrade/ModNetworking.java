@@ -18,9 +18,10 @@ import java.util.UUID;
 public class ModNetworking {
     public static final Map<UUID, VisualData> CLIENT_VISUALS = new HashMap<>();
 
-    public record VisualData(boolean isGirl, float bustSize, float cleavage, float yOffset, float angle, boolean isMommy) {
+    // Все 6 параметров: размер, расхождение, высота, угол, физика и отображение поверх брони
+    public record VisualData(boolean isGirl, float bustSize, float cleavage, float yOffset, float angle, float physics, boolean showOnArmor, boolean isMommy) {
         public static VisualData defaultData(boolean isGirl, boolean isMommy) {
-            return new VisualData(isGirl, isMommy ? 4.5F : 1.0F, 0.35F, 0.5F, 0.4F, isMommy);
+            return new VisualData(isGirl, isMommy ? 6.0F : 1.2F, 0.35F, 0.5F, 0.45F, 1.0F, true, isMommy);
         }
     }
 
@@ -40,7 +41,7 @@ public class ModNetworking {
         }
     }
 
-    public record SyncVisualPayload(UUID playerUuid, boolean isGirl, float bustSize, float cleavage, float yOffset, float angle, boolean isMommy) implements CustomPacketPayload {
+    public record SyncVisualPayload(UUID playerUuid, boolean isGirl, float bustSize, float cleavage, float yOffset, float angle, float physics, boolean showOnArmor, boolean isMommy) implements CustomPacketPayload {
         public static final Type<SyncVisualPayload> TYPE = new Type<>(
                 ResourceLocation.fromNamespaceAndPath(ModGenderStatsUpgrade.MOD_ID, "gsu_sync_visual")
         );
@@ -52,6 +53,8 @@ public class ModNetworking {
                     buf.writeFloat(val.cleavage());
                     buf.writeFloat(val.yOffset());
                     buf.writeFloat(val.angle());
+                    buf.writeFloat(val.physics());
+                    buf.writeBoolean(val.showOnArmor());
                     buf.writeBoolean(val.isMommy());
                 },
                 buf -> new SyncVisualPayload(
@@ -61,6 +64,8 @@ public class ModNetworking {
                         buf.readFloat(),
                         buf.readFloat(),
                         buf.readFloat(),
+                        buf.readFloat(),
+                        buf.readBoolean(),
                         buf.readBoolean()
                 )
         );
@@ -98,7 +103,8 @@ public class ModNetworking {
         ClientPlayNetworking.registerGlobalReceiver(SyncVisualPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> {
                 CLIENT_VISUALS.put(payload.playerUuid(), new VisualData(
-                        payload.isGirl(), payload.bustSize(), payload.cleavage(), payload.yOffset(), payload.angle(), payload.isMommy()
+                        payload.isGirl(), payload.bustSize(), payload.cleavage(), payload.yOffset(),
+                        payload.angle(), payload.physics(), payload.showOnArmor(), payload.isMommy()
                 ));
             });
         });
@@ -109,7 +115,9 @@ public class ModNetworking {
         boolean isMommy = target.getTags().contains("gsu_mommy");
         VisualData d = ModGenderStatsUpgrade.getServerVisual(target, isGirl, isMommy);
 
-        SyncVisualPayload packet = new SyncVisualPayload(target.getUUID(), isGirl, d.bustSize(), d.cleavage(), d.yOffset(), d.angle(), isMommy);
+        SyncVisualPayload packet = new SyncVisualPayload(
+                target.getUUID(), isGirl, d.bustSize(), d.cleavage(), d.yOffset(), d.angle(), d.physics(), d.showOnArmor(), isMommy
+        );
         ServerPlayNetworking.send(target, packet);
         for (ServerPlayer other : PlayerLookup.tracking(target)) {
             if (other != target) {
