@@ -26,7 +26,7 @@ public class AppearanceScreen extends Screen {
         rebuildWidgets();
     }
 
-    private void rebuildWidgets() {
+    private void refreshButtons() {
         this.clearWidgets();
         int cx = this.width / 2;
         int cy = this.height / 2;
