@@ -176,7 +176,7 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         }
     }
 
-    @Override
+      @Override
     public void onInitialize() {
         ModNetworking.registerServer();
         Registry.register(BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath(MOD_ID, "destiny_book"), DESTINY_BOOK);
@@ -199,7 +199,19 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
             if (entity instanceof ServerPlayer target) {
                 ModNetworking.broadcastVisuals(target);
             }
-        });    }
+        });
+
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            for (String tag : oldPlayer.getTags()) {
+                if (tag.startsWith("gsu_")) {
+                    newPlayer.addTag(tag);
+                }
+            }
+            applyTreeAttributes(newPlayer);
+            newPlayer.setHealth(newPlayer.getMaxHealth());
+            ModNetworking.broadcastVisuals(newPlayer);
+        });
+    }
 
     @Override
     public void onInitializeClient() {
@@ -211,13 +223,3 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         });
     }
 }
-        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            for (String tag : oldPlayer.getTags()) {
-                if (tag.startsWith("gsu_")) {
-                    newPlayer.addTag(tag);
-                }
-            }
-            applyTreeAttributes(newPlayer);
-            newPlayer.setHealth(newPlayer.getMaxHealth());
-            ModNetworking.broadcastVisuals(newPlayer);
-        });
