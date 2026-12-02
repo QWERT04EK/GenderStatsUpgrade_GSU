@@ -7,111 +7,98 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
-import java.util.List;
-
 public class SkillTreeScreen extends Screen {
     private final Player player;
     private final boolean isBoy;
 
-    private record NodeInfo(String id, String title, String desc, int costLevels, String reqId, int offsetX, int offsetY) {}
-
     public SkillTreeScreen(Player player, boolean isBoy) {
-        super(Component.literal("Древо Развития"));
+        super(Component.literal("Древо Талантов"));
         this.player = player;
         this.isBoy = isBoy;
     }
 
-    private List<NodeInfo> getNodes() {
-        if (isBoy) {
-            return List.of(
-                    new NodeInfo("boy_1", "Крепкие кулаки", "+2.0 к силе удара (даже рукой)", 3, null, 0, 55),
-                    new NodeInfo("boy_2", "Шахтёрская закалка", "+40% к скорости копания блоков", 5, "boy_1", 0, 10),
-                    new NodeInfo("boy_3", "Стальная кожа", "+2 сердца (4 HP) и стойкость", 8, "boy_2", -65, -35),
-                    new NodeInfo("boy_4", "Режим Титана", "Ещё +3.0 к урону и дальность атаки", 12, "boy_2", 65, -35)
-            );
-        } else {
-            return List.of(
-                    new NodeInfo("girl_1", "Лёгкий шаг", "+20% к скорости передвижения", 3, null, 0, 55),
-                    new NodeInfo("girl_2", "Прыжок рыси", "Выше прыжок и -50% урона от падения", 5, "girl_1", 0, 10),
-                    new NodeInfo("girl_3", "Дар природы", "+2 сердца (4 HP) и +2 к Удаче", 8, "girl_2", -65, -35),
-                    new NodeInfo("girl_4", "Высшая грация", "Ещё +25% к скорости и дальность", 12, "girl_2", 65, -35)
-            );
-        }
-    }
-
-    private boolean isUnlocked(String nodeId) {
-        return player.getTags().contains("gsu_node_" + nodeId);
-    }
-
     @Override
     protected void init() {
-        rebuildButtons();
-    }
-
-    private void rebuildButtons() {
-        this.clearWidgets();
+        super.clearWidgets();
         int cx = this.width / 2;
-        int cy = this.height / 2;
+        int top = 46;
+        boolean isMommy = player.getTags().contains("gsu_mommy");
 
-        if (!isBoy) {
+        // Если это Мамочка — показываем 2 колонки: слева базовая ветка Девочки, справа Ветка Покровительницы!
+        int leftX = (!isBoy && isMommy) ? cx - 195 : cx - 95;
+        int colW = (!isBoy && isMommy) ? 185 : 190;
+
+        if (isBoy) {
+            addNode(leftX, top, colW, "boy_1", "Сила Титана (+2 Урона)", 3, null);
+            addNode(leftX, top + 26, colW, "boy_2", "Руки Шахтёра (+40% Копание)", 5, "boy_1");
+            addNode(leftX, top + 52, colW, "boy_3", "Железная Стойкость (+2 Сердца)", 8, "boy_2");
+            addNode(leftX, top + 78, colW, "boy_4", "Длань Берсерка (+3 Урона, +1 Дальн.)", 12, "boy_3");
+        } else {
+            addNode(leftX, top, colW, "girl_1", "Грация Ветра (+20% Скорость)", 3, null);
+            addNode(leftX, top + 26, colW, "girl_2", "Лёгкость Перышка (+Прыжок)", 5, "girl_1");
+            addNode(leftX, top + 52, colW, "girl_3", "Благословение Удачи (+2 Сердца)", 8, "girl_2");
+            addNode(leftX, top + 78, colW, "girl_4", "Аура Валькирии (+Скор., +Дальн.)", 12, "girl_3");
+
+            // Личная ветка Мамочки (Покровительница)
+            if (isMommy) {
+                int rightX = cx + 10;
+                addNode(rightX, top, colW, "mommy_1", "♥ Материнская Опека (Аура союзн.)", 5, null);
+                addNode(rightX, top + 26, colW, "mommy_2", "⚡ Тяжёлая Поступь (Удар при прыжке)", 10, "mommy_1");
+                addNode(rightX, top + 52, colW, "mommy_3", "§d♥ БЕСКРАЙНЯЯ ЛЮБОВЬ (16 бл.)", 15, "mommy_2");
+                addNode(rightX, top + 78, colW, "mommy_4", "§6♛ Сердце Титана (+10 Сердец)", 25, "mommy_3");
+
+                // Если изучена Бескрайняя любовь — добавляем кнопку её активации!
+                if (player.getTags().contains("gsu_node_mommy_3")) {
+                    this.addRenderableWidget(Button.builder(
+                            Component.literal("§d§l♥ ВЛЮБИТЬ МОБОВ ВОКРУГ (16 БЛОКОВ)"),
+                            b -> {
+                                ClientPlayNetworking.send(new ModNetworking.ActionPayload("cast_endless_love", 0.0F));
+                                this.onClose();
+                            })
+                            .bounds(cx - 125, top + 108, 250, 20)
+                            .build()
+                    );
+                }
+            }
+
+            // Кнопка перехода в Студию Внешности
             this.addRenderableWidget(Button.builder(
-                    Component.literal("§d👗 Настроить внешность"),
+                    Component.literal("§d👗 Студия внешности и Эволюция"),
                     b -> this.minecraft.setScreen(new AppearanceScreen(player)))
-                    .bounds(cx - 75, cy + 82, 150, 20)
+                    .bounds(cx - 110, top + (isMommy ? 133 : 112), 220, 20)
                     .build()
             );
         }
+    }
 
-        for (NodeInfo node : getNodes()) {
-            boolean unlocked = isUnlocked(node.id());
-            boolean reqMet = (node.reqId() == null) || isUnlocked(node.reqId());
-            boolean canAfford = player.experienceLevel >= node.costLevels();
+    private void addNode(int x, int y, int w, String id, String title, int cost, String prevId) {
+        boolean unlocked = player.getTags().contains("gsu_node_" + id);
+        boolean prevOk = (prevId == null) || player.getTags().contains("gsu_node_" + prevId);
 
-            String prefix = unlocked ? "§a✔ " : (reqMet ? "§e★ " : "§8🔒 ");
-            Button btn = Button.builder(
-                    Component.literal(prefix + node.title()),
-                    b -> {
-                        if (!unlocked && reqMet && canAfford) {
-                            ClientPlayNetworking.send(new ModNetworking.ActionPayload("unlock_" + node.id(), 0.0F));
-                            player.addTag("gsu_node_" + node.id());
-                            rebuildButtons();
-                        }
-                    })
-                    .bounds(cx + node.offsetX() - 58, cy + node.offsetY() - 10, 116, 20)
-                    .build();
+        String label;
+        if (unlocked) label = "§a✔ " + title;
+        else if (!prevOk) label = "§8🔒 " + title + " (" + cost + " ур.)";
+        else label = "§e★ " + title + " [" + cost + " ур.]";
 
-            btn.active = !unlocked && reqMet && canAfford;
-            this.addRenderableWidget(btn);
-        }
+        Button btn = Button.builder(Component.literal(label), b -> {
+            if (!unlocked && prevOk && player.experienceLevel >= cost) {
+                player.addTag("gsu_node_" + id);
+                ClientPlayNetworking.send(new ModNetworking.ActionPayload("unlock_" + id, 0.0F));
+                this.init();
+            }
+        }).bounds(x, y, w, 20).build();
+
+        btn.active = !unlocked && prevOk && (player.experienceLevel >= cost);
+        this.addRenderableWidget(btn);
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         int cx = this.width / 2;
-        int cy = this.height / 2;
-
-        graphics.vLine(cx, cy + 10, cy + 55, 0xFFAAAAAA);
-        graphics.hLine(cx - 65, cx + 65, cy - 12, 0xFFAAAAAA);
-        graphics.vLine(cx - 65, cy - 35, cy - 12, 0xFFAAAAAA);
-        graphics.vLine(cx + 65, cy - 35, cy - 12, 0xFFAAAAAA);
-
-        String header = isBoy ? "§9§lДРЕВО ТИТАНА (Мальчик)" : "§d§lДРЕВО ВАЛЬКИРИИ (Девочка)";
-        graphics.drawCenteredString(this.font, Component.literal(header), cx, cy - 75, 0xFFFFFF);
-        graphics.drawCenteredString(this.font, Component.literal("§7Твой уровень опыта: §a" + player.experienceLevel + " ур."), cx, cy - 62, 0xFFFFFF);
-
-        for (NodeInfo node : getNodes()) {
-            int bx = cx + node.offsetX() - 58;
-            int by = cy + node.offsetY() - 10;
-            if (mouseX >= bx && mouseX <= bx + 116 && mouseY >= by && mouseY <= by + 20) {
-                String status = isUnlocked(node.id()) ? "§aИзучено!" : "§6Цена: " + node.costLevels() + " ур. опыта";
-                graphics.renderTooltip(this.font, List.of(
-                        Component.literal("§f§l" + node.title()).getVisualOrderText(),
-                        Component.literal("§7" + node.desc()).getVisualOrderText(),
-                        Component.literal(status).getVisualOrderText()
-                ), mouseX, mouseY);
-            }
-        }
+        String header = isBoy ? "§9§lДРЕВО ТИТАНА (МАЛЬЧИК)" : "§d§lДРЕВО ВАЛЬКИРИИ И ПОКРОВИТЕЛЬНИЦЫ";
+        graphics.drawCenteredString(this.font, Component.literal(header), cx, 14, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, Component.literal("§7Ваш опыт: §a" + player.experienceLevel + " ур."), cx, 28, 0xAAAAAA);
     }
 
     @Override
