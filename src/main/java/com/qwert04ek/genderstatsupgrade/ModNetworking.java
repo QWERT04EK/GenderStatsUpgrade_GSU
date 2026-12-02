@@ -90,19 +90,15 @@ public class ModNetworking {
                     ModGenderStatsUpgrade.handleChooseGender(player, act.equals("choose_boy") ? "boy" : "girl");
                 } else if (act.startsWith("unlock_")) {
                     ModGenderStatsUpgrade.handleUnlockNode(player, act.substring(7));
-                } else if (act.startsWith("vis_")) {
-                    ModGenderStatsUpgrade.handleUpdateVisual(player, act.substring(4), val);
-                } else if (act.equals("evolve_mommy")) {
+                              } else if (act.equals("evolve_mommy")) {
                     ModGenderStatsUpgrade.handleEvolveMommy(player);
                 } else if (act.equals("cast_endless_love")) {
                     ModGenderStatsUpgrade.handleEndlessLove(player);
                 }
             });
-
-            });
         });
-    }
-
+    }   
+    
     public static void registerClient() {
         ClientPlayNetworking.registerGlobalReceiver(SyncVisualPayload.TYPE, (payload, context) -> {
             context.client().execute(() -> {
