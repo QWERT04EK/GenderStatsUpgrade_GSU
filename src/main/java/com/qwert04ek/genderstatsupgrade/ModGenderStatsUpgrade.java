@@ -44,6 +44,7 @@ import java.util.UUID;
 public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializer {
     public static final String MOD_ID = "modgenderstatsupgrade";
     private static final Map<UUID, ModNetworking.VisualData> SERVER_VISUALS = new HashMap<>();
+    private static final Map<UUID, Long> LOVE_COOLDOWN = new HashMap<>();
     private static int tickCounter = 0;
 
     public static ModNetworking.VisualData getServerVisual(Player player, boolean isGirl, boolean isMommy) {
@@ -72,6 +73,17 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
                             }
                     ));
                 }
+            }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
+    };
+
+    public static final Item LOVE_GRIMOIRE = new Item(new Item.Properties().stacksTo(1)) {
+        @Override
+        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (!level.isClientSide && player instanceof ServerPlayer sp) {
+                handleEndlessLove(sp);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
@@ -148,10 +160,20 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         ModNetworking.broadcastVisuals(player);
     }
 
-    // Активная способность: БЕСКРАЙНЯЯ ЛЮБОВЬ (влюбляет мобов в радиусе 16 блоков!)
     public static void handleEndlessLove(ServerPlayer player) {
-        if (!player.getTags().contains("gsu_node_mommy_3")) return;
+        if (!player.getTags().contains("gsu_node_mommy_3")) {
+            player.displayClientMessage(Component.literal("§cСначала изучите «Бескрайнюю любовь» в Книге Судьбы!"), true);
+            return;
+        }
         if (!(player.level() instanceof ServerLevel serverLevel)) return;
+
+        long now = serverLevel.getGameTime();
+        long readyAt = LOVE_COOLDOWN.getOrDefault(player.getUUID(), 0L);
+        if (now < readyAt) {
+            long secLeft = (readyAt - now) / 20 + 1;
+            player.displayClientMessage(Component.literal("§e⏳ Перезарядка «Бескрайней любви»: §f" + secLeft + " сек."), true);
+            return;
+        }
 
         AABB box = player.getBoundingBox().inflate(16.0);
         List<Mob> mobs = serverLevel.getEntitiesOfClass(Mob.class, box, m -> m instanceof Enemy && m.isAlive());
@@ -160,138 +182,10 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
         for (Mob mob : mobs) {
             mob.addTag("gsu_charmed");
             mob.setTarget(null);
-            mob.setCustomName(Component.literal("§d♥ Подопечный " + player.getName().getString()));
-            mob.setCustomNameVisible(true);
-            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, Integer.MAX_VALUE, 1));
-            mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, Integer.MAX_VALUE, 1));
-            serverLevel.sendParticles(ParticleTypes.HEART, mob.getX(), mob.getY() + 1.5, mob.getZ(), 10, 0.4, 0.4, 0.4, 0.1);
-            count++;
-        }        
-        serverLevel.sendParticles(ParticleTypes.HEART, player.getX(), player.getY() + 2.0, player.getZ(), 40, 3.0, 1.5, 3.0, 0.1);
-        player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.4f);
-        player.displayClientMessage(Component.literal("§d§l♥ БЕСКРАЙНЯЯ ЛЮБОВЬ! Очаровано подопечных: §e" + count), true);
-    }
-
-    public static void handleUnlockNode(ServerPlayer player, String nodeId) {
-        String tag = "gsu_node_" + nodeId;
-        if (player.getTags().contains(tag)) return;
-
-        int cost = switch (nodeId) {
-            case "boy_1", "girl_1" -> 3;
-            case "boy_2", "girl_2", "mommy_1" -> 5;
-            case "boy_3", "girl_3" -> 8;
-            case "mommy_2" -> 10;
-            case "boy_4", "girl_4" -> 12;
-            case "mommy_3" -> 15;
-            case "mommy_4" -> 25;
-            default -> 999;
-        };
-
-        if (player.experienceLevel >= cost) {
-            player.giveExperienceLevels(-cost);
-            player.addTag(tag);
-            player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.3f);
-            applyTreeAttributes(player);
-        }
-    }
-
-    public static void applyTreeAttributes(Player player) {
-        if (player.getTags().contains("gsu_node_boy_1"))
-            setAttr(player.getAttribute(Attributes.ATTACK_DAMAGE), "boy_1", 2.0);
-        if (player.getTags().contains("gsu_node_boy_2"))
-            setAttr(player.getAttribute(Attributes.BLOCK_BREAK_SPEED), "boy_2", 0.4);
-        if (player.getTags().contains("gsu_node_boy_3")) {
-            setAttr(player.getAttribute(Attributes.MAX_HEALTH), "boy_3_hp", 4.0);
-            setAttr(player.getAttribute(Attributes.KNOCKBACK_RESISTANCE), "boy_3_kb", 0.4);
-        }
-        if (player.getTags().contains("gsu_node_boy_4")) {
-            setAttr(player.getAttribute(Attributes.ATTACK_DAMAGE), "boy_4_dmg", 3.0);
-            setAttr(player.getAttribute(Attributes.ENTITY_INTERACTION_RANGE), "boy_4_rng", 1.0);
-        }
-
-        if (player.getTags().contains("gsu_node_girl_1"))
-            setAttr(player.getAttribute(Attributes.MOVEMENT_SPEED), "girl_1", 0.02);
-        if (player.getTags().contains("gsu_node_girl_2")) {
-            setAttr(player.getAttribute(Attributes.JUMP_STRENGTH), "girl_2_jmp", 0.14);
-            setAttr(player.getAttribute(Attributes.SAFE_FALL_DISTANCE), "girl_2_fall", 4.0);
-        }
-        if (player.getTags().contains("gsu_node_girl_3")) {
-            setAttr(player.getAttribute(Attributes.MAX_HEALTH), "girl_3_hp", 4.0);
-            setAttr(player.getAttribute(Attributes.LUCK), "girl_3_luck", 2.0);
-        }
-        if (player.getTags().contains("gsu_node_girl_4")) {
-            setAttr(player.getAttribute(Attributes.MOVEMENT_SPEED), "girl_4_spd", 0.025);
-            setAttr(player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE), "girl_4_rng", 1.5);
-        }
-
-        if (player.getTags().contains("gsu_node_mommy_4")) {
-            setAttr(player.getAttribute(Attributes.MAX_HEALTH), "mommy_4_hp", 20.0);
-        }
-
-        AttributeInstance scaleAttr = player.getAttribute(Attributes.SCALE);
-        ResourceLocation mommyScaleId = ResourceLocation.fromNamespaceAndPath(MOD_ID, "mommy_scale");
-        if (scaleAttr != null && scaleAttr.hasModifier(mommyScaleId)) {
-            scaleAttr.removeModifier(mommyScaleId);
-        }
-
-        if (player.getTags().contains("gsu_giga_mommy")) {
-            setAttr(scaleAttr, "mommy_scale", 5.0);
-            setAttr(player.getAttribute(Attributes.KNOCKBACK_RESISTANCE), "giga_kb", 1.0);
-            player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, Integer.MAX_VALUE, 2, false, false));
-        } else if (player.getTags().contains("gsu_mega_mommy")) {
-            setAttr(scaleAttr, "mommy_scale", 2.0);
-            player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, Integer.MAX_VALUE, 1, false, false));
-        } else if (player.getTags().contains("gsu_mommy")) {
-            setAttr(scaleAttr, "mommy_scale", 0.5);
-            player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, Integer.MAX_VALUE, 0, false, false));
-        }
-    }
-
-    private static void setAttr(AttributeInstance attr, String name, double amount) {
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(MOD_ID, name);
-        if (attr != null && !attr.hasModifier(id)) {
-            attr.addPermanentModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_VALUE));
-        }
-    }
-
-    @Override
-    public void onInitialize() {
-        ModNetworking.registerServer();
-        Registry.register(BuiltInRegistries.ITEM, ResourceLocation.fromNamespaceAndPath(MOD_ID, "destiny_book"), DESTINY_BOOK);
-
-        ServerTickEvents.END_SERVER_TICK.register(server -> {
-            tickCounter++;
-            if (tickCounter % 20 != 0) return;
-
-            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (player.getTags().contains("gsu_node_mommy_1")) {
-                    List<ServerPlayer> allies = player.serverLevel().getEntitiesOfClass(ServerPlayer.class,
-                            player.getBoundingBox().inflate(12.0), p -> p != player);
-                    for (ServerPlayer ally : allies) {
-                        ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, true, false));
-                        ally.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 0, true, false));
-                    }
-                }
-
-                if (player.getTags().contains("gsu_node_mommy_3")) {
-                    List<Mob> charmed = player.serverLevel().getEntitiesOfClass(Mob.class,
-                            player.getBoundingBox().inflate(24.0), m -> m.getTags().contains("gsu_charmed"));
-                    List<Mob> enemies = player.serverLevel().getEntitiesOfClass(Mob.class,
-                            player.getBoundingBox().inflate(20.0), m -> m instanceof Enemy && !m.getTags().contains("gsu_charmed"));
-
-                    for (Mob bodyguard : charmed) {
-                        if (bodyguard.getTarget() instanceof Player) {
-                            bodyguard.setTarget(null);
-                        }
-                        if (!enemies.isEmpty() && (bodyguard.getTarget() == null || !bodyguard.getTarget().isAlive())) {
-                            bodyguard.setTarget(enemies.get(0));
-                        }
-                    }
-                }
-            }
-        });
-
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            mob.setLastHurtByMob(null);
+            mob.setAggressive(false);
+            mob.targetSelector.removeAllGoals(goal -> true);
+ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             applyTreeAttributes(player);
             ModNetworking.broadcastVisuals(player);
