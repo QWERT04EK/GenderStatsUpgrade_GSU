@@ -177,15 +177,7 @@ public class ModGenderStatsUpgrade implements ModInitializer, ClientModInitializ
 
         AABB box = player.getBoundingBox().inflate(16.0);
         List<Mob> mobs = serverLevel.getEntitiesOfClass(Mob.class, box, m -> m instanceof Enemy && m.isAlive());
-
-        int count = 0;
-        for (Mob mob : mobs) {
-            mob.addTag("gsu_charmed");
-            mob.setTarget(null);
-            mob.setLastHurtByMob(null);
-            mob.setAggressive(false);
-            mob.targetSelector.removeAllGoals(goal -> true);
-ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             applyTreeAttributes(player);
             ModNetworking.broadcastVisuals(player);
