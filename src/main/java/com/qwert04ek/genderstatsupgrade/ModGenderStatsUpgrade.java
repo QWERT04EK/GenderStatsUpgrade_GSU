@@ -311,3 +311,6 @@ player.displayClientMessage(Component.literal("§d§l♥ БЕСКРАЙНЯЯ Л
         ModNetworking.registerClient();
         LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, registrationHelper, context) -> {
             if (entityType == EntityType.PLAYER && entityRenderer instanceof PlayerRenderer playerRenderer) registrationHelper.register(new GenderFeatureRenderer(playerRenderer));
+        });
+    }
+}
